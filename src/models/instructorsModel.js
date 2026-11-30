@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 
 const Country = require("./countryModel");
 const Wallet = require("./walletModel");
+const hideSecrets = require("./hideSecrets");
 
 const instructorsSchema = mongoose.Schema(
 	{
@@ -53,7 +54,7 @@ const instructorsSchema = mongoose.Schema(
 		password: {
 			type: String,
 			required: [true, "password is required"],
-			// select: false, // important for security, not return in res
+			select: false, // important for security, not return in res
 		},
 		active: {
 			type: Boolean,
@@ -85,6 +86,8 @@ const instructorsSchema = mongoose.Schema(
 	},
 	{
 		timestamps: true,
+		toJSON: { transform: hideSecrets },
+		toObject: { transform: hideSecrets },
 	},
 );
 

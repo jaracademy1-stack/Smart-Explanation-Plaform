@@ -11,7 +11,7 @@
 		"dev": "nodemon server.js",
 		"start:api": "node server.js",
 		"start:worker": "node src/queues/email/emailWorkers.js",
-		"start:cron": "node src/jobs/Expiresubscriptions.js"
+		"start:cron": "node src/crons/cronRunner.js"
 	},
 	"dependencies": {
 		"@mux/mux-node": "^12.8.1",

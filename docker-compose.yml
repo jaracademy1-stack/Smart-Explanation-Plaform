@@ -27,8 +27,13 @@ services:
 
     restart: always
 
+    # Require a password (set REDIS_PASSWORD in .env) and keep Redis off the host's
+    # public interfaces: the app reaches it as redis://:<password>@redis:6379 on the
+    # internal Docker network. Only localhost can reach the mapped port, for debugging.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
     volumes:
       - redis_data_container:/data

@@ -1,4 +1,5 @@
 require("dotenv").config({ path: ".env" });
+const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { Server } = require("socket.io");
@@ -29,15 +30,32 @@ const liveRoutes = require("./src/routes/liveRoutes");
 const { connectRedis } = require("./src/config/redis");
 const expireSubscriptions = require("./src/crons/Expiresubscriptions");
 const { responseFormatter } = require("./src/middlewares/responseFormatter");
+const {
+	cookieParser,
+	getAllowedOrigins,
+} = require("./src/middlewares/security");
+
+// Make sure upload folders exist (they are git-ignored, so a fresh clone has none)
+[
+	"upload/students/files",
+	"upload/students/profileImages",
+	"upload/instructors/profileImages",
+	"upload/receipts",
+].forEach((dir) => fs.mkdirSync(dir, { recursive: true }));
 
 // Create app
 const app = express();
 const server = http.createServer(app);
 
-// Real-time with socket.io
+// Behind Railway/other proxies req.ip must come from X-Forwarded-For (needed by the rate limiter).
+// Set TRUST_PROXY=0 when the app is reached directly without a proxy.
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
+
+// Real-time with socket.io (allowed origins come from CORS_ORIGINS)
 const io = new Server(server, {
 	cors: {
-		origin: "*",
+		origin: getAllowedOrigins(),
+		credentials: true,
 	},
 });
 
@@ -49,8 +67,25 @@ connectRedis();
 
 // Middlewares
 app.use(morgan("dev")); //logging
-app.use(express.json());
-app.use(express.static(path.join("upload"))); //to make url for statics files
+app.use(
+	express.json({
+		// keep the raw body so webhook signatures (Mux) can be verified
+		verify: (req, res, buf) => {
+			req.rawBody = buf;
+		},
+	}),
+);
+app.use(cookieParser);
+// serve uploaded files; nosniff stops browsers from running an upload as HTML/JS
+app.use(
+	express.static(path.join("upload"), {
+		dotfiles: "deny",
+		index: false,
+		setHeaders: (res) => {
+			res.set("X-Content-Type-Options", "nosniff");
+		},
+	}),
+);
 app.use(responseFormatter);
 
 // Add io to req
@@ -81,8 +116,7 @@ app.use("/api/v1/lives", liveRoutes);
 
 // Not found route
 app.use((req, res, next) => {
-	const message = new Error(`cant find this : ${req.originalUrl}`);
-	next(new ApiError(message, 400));
+	next(new ApiError(`cant find this : ${req.originalUrl}`, 404));
 });
 
 // Global Error Handling in Express
